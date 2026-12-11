@@ -61,6 +61,11 @@ body {
   opacity: 0.9;
 }
 
+.primary-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 select {
   background: #232329;
   color: #f5f5f7;
@@ -84,7 +89,104 @@ select {
   gap: 10px;
 }
 
+.cafe-card {
+  background: #1e1e24;
+  border: 1px solid #2c2c34;
+  border-radius: 10px;
+  padding: 14px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.cafe-card:hover,
+.cafe-card.active {
+  border-color: #f5f5f7;
+  background: #25252d;
+}
+
+.cafe-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.cafe-name {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #f5f5f7;
+}
+
+.cafe-distance {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #64d2ff;
+  background: rgba(100, 210, 255, 0.12);
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.cafe-meta {
+  font-size: 0.8rem;
+  color: #98989f;
+  line-height: 1.4;
+  margin-bottom: 8px;
+}
+
+.cafe-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.tag {
+  font-size: 0.72rem;
+  color: #d1d1d6;
+  background: #2c2c35;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.cafe-link {
+  display: inline-block;
+  font-size: 0.78rem;
+  color: #64d2ff;
+  text-decoration: none;
+}
+
+.cafe-link:hover {
+  text-decoration: underline;
+}
+
 .map-view {
   flex: 1;
   background: #1c1c21;
+}
+
+/* Dark theme overrides for Leaflet popups */
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: #1e1e24;
+  color: #f5f5f7;
+  border: 1px solid #32323a;
+}
+
+.popup-card h3 {
+  font-size: 0.95rem;
+  margin-bottom: 4px;
+}
+
+.popup-card p {
+  font-size: 0.8rem;
+  color: #a1a1aa;
+  margin-bottom: 6px;
+}
+
+.popup-card a {
+  font-size: 0.8rem;
+  color: #64d2ff;
+  text-decoration: none;
 }
