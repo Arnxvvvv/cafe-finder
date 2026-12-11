@@ -29,6 +29,21 @@
         </select>
       </div>
 
+      <div class="filter-section">
+        <input
+          type="text"
+          id="search-input"
+          class="search-input"
+          placeholder="Filter by cafe name or street..."
+          aria-label="Filter cafes"
+        />
+        <div class="filter-chips">
+          <button type="button" class="chip" id="filter-wifi">Wi-Fi</button>
+          <button type="button" class="chip" id="filter-outdoor">Outdoor</button>
+          <button type="button" class="chip" id="filter-saved">Saved</button>
+        </div>
+      </div>
+
       <div id="status-msg" class="status-msg">Ready to search.</div>
       <ul id="cafe-list" class="cafe-list"></ul>
     </aside>

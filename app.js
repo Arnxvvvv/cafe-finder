@@ -1,13 +1,26 @@
 const locateBtn = document.getElementById("locate-btn");
 const radiusSelect = document.getElementById("radius-select");
+const searchInput = document.getElementById("search-input");
+const filterWifiBtn = document.getElementById("filter-wifi");
+const filterOutdoorBtn = document.getElementById("filter-outdoor");
+const filterSavedBtn = document.getElementById("filter-saved");
 const statusMsg = document.getElementById("status-msg");
 const cafeListEl = document.getElementById("cafe-list");
 
+const STORAGE_KEY = "cafe_finder_saved_ids";
+
 let lastKnownCoords = null;
 let userLayer = null;
-let cafeMarkers = [];
+let allCafes = [];
+let savedIds = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"));
 
-// Initialize map centered on Pune by default before geolocation runs
+const filters = {
+  query: "",
+  wifi: false,
+  outdoor: false,
+  saved: false,
+};
+
 const map = L.map("map", { zoomControl: true }).setView([18.5204, 73.8567], 13);
 
 L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
@@ -17,6 +30,34 @@ L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
 }).addTo(map);
 
 const markersLayer = L.layerGroup().addTo(map);
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (char) => {
+    const entities = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    };
+    return entities[char];
+  });
+}
+
+function saveFavoritesToStorage() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify([...savedIds]));
+}
+
+function toggleFavorite(cafeId) {
+  const key = String(cafeId);
+  if (savedIds.has(key)) {
+    savedIds.delete(key);
+  } else {
+    savedIds.add(key);
+  }
+  saveFavoritesToStorage();
+  applyFilters(false);
+}
 
 function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
   const toRad = (deg) => (deg * Math.PI) / 180;
@@ -58,40 +99,41 @@ function focusCafe(cafe, marker, index) {
   marker.openPopup();
 }
 
-function renderCafes(cafes) {
+function renderCafes(cafes, fitMapBounds = true) {
   cafeListEl.innerHTML = "";
   markersLayer.clearLayers();
-  cafeMarkers = [];
+
+  if (!lastKnownCoords) return;
 
   const bounds = L.latLngBounds([[lastKnownCoords.lat, lastKnownCoords.lng]]);
 
   cafes.forEach((cafe, index) => {
+    const isSaved = savedIds.has(String(cafe.id));
     const directionsUrl = `https://www.openstreetmap.org/directions?from=${lastKnownCoords.lat},${lastKnownCoords.lng}&to=${cafe.lat},${cafe.lng}`;
 
     const marker = L.circleMarker([cafe.lat, cafe.lng], {
       radius: 8,
-      fillColor: "#ff9f0a",
+      fillColor: isSaved ? "#ffd60a" : "#ff9f0a",
       color: "#ffffff",
       weight: 2,
       opacity: 1,
-      fillOpacity: 0.9,
+      fillOpacity: 0.95,
     }).addTo(markersLayer);
 
     marker.bindPopup(`
       <div class="popup-card">
-        <h3>${cafe.name}</h3>
-        <p>${formatDistance(cafe.distance)} away • ${cafe.address}</p>
-        ${cafe.openingHours ? `<p>Hours: ${cafe.openingHours}</p>` : ""}
+        <h3>${escapeHtml(cafe.name)}</h3>
+        <p>${formatDistance(cafe.distance)} away • ${escapeHtml(cafe.address)}</p>
+        ${cafe.openingHours ? `<p>Hours: ${escapeHtml(cafe.openingHours)}</p>` : ""}
         <a href="${directionsUrl}" target="_blank" rel="noopener">Get Directions →</a>
       </div>
     `);
 
     marker.on("click", () => setActiveCard(index));
-    cafeMarkers.push(marker);
     bounds.extend([cafe.lat, cafe.lng]);
 
     const tagsHtml = [
-      cafe.openingHours ? `<span class="tag">${cafe.openingHours}</span>` : "",
+      cafe.openingHours ? `<span class="tag">${escapeHtml(cafe.openingHours)}</span>` : "",
       cafe.wifi ? `<span class="tag">Wi-Fi</span>` : "",
       cafe.outdoor ? `<span class="tag">Outdoor Seating</span>` : "",
     ]
@@ -102,13 +144,26 @@ function renderCafes(cafes) {
     li.className = "cafe-card";
     li.innerHTML = `
       <div class="cafe-card-header">
-        <span class="cafe-name">${cafe.name}</span>
-        <span class="cafe-distance">${formatDistance(cafe.distance)}</span>
+        <span class="cafe-name">${escapeHtml(cafe.name)}</span>
+        <div class="cafe-actions">
+          <span class="cafe-distance">${formatDistance(cafe.distance)}</span>
+          <button
+            type="button"
+            class="fav-btn ${isSaved ? "saved" : ""}"
+            title="${isSaved ? "Remove from saved" : "Save cafe"}"
+            aria-label="Save cafe"
+          >${isSaved ? "★" : "☆"}</button>
+        </div>
       </div>
-      <p class="cafe-meta">${cafe.address}</p>
+      <p class="cafe-meta">${escapeHtml(cafe.address)}</p>
       ${tagsHtml ? `<div class="cafe-tags">${tagsHtml}</div>` : ""}
       <a class="cafe-link" href="${directionsUrl}" target="_blank" rel="noopener">Directions →</a>
     `;
+
+    li.querySelector(".fav-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleFavorite(cafe.id);
+    });
 
     li.addEventListener("click", (e) => {
       if (e.target.tagName === "A") return;
@@ -118,7 +173,34 @@ function renderCafes(cafes) {
     cafeListEl.appendChild(li);
   });
 
-  map.fitBounds(bounds, { padding: [40, 40] });
+  if (fitMapBounds && cafes.length > 0) {
+    map.fitBounds(bounds, { padding: [40, 40] });
+  }
+}
+
+function applyFilters(fitMapBounds = false) {
+  if (allCafes.length === 0) return;
+
+  const filtered = allCafes.filter((cafe) => {
+    if (filters.wifi && !cafe.wifi) return false;
+    if (filters.outdoor && !cafe.outdoor) return false;
+    if (filters.saved && !savedIds.has(String(cafe.id))) return false;
+    if (filters.query) {
+      const q = filters.query.toLowerCase();
+      const matchesName = cafe.name.toLowerCase().includes(q);
+      const matchesAddress = cafe.address.toLowerCase().includes(q);
+      if (!matchesName && !matchesAddress) return false;
+    }
+    return true;
+  });
+
+  renderCafes(filtered, fitMapBounds);
+
+  if (filtered.length === allCafes.length) {
+    statusMsg.textContent = `Found ${allCafes.length} cafes nearby.`;
+  } else {
+    statusMsg.textContent = `Showing ${filtered.length} of ${allCafes.length} cafes.`;
+  }
 }
 
 async function searchNearbyCafes(coords) {
@@ -163,7 +245,7 @@ async function searchNearbyCafes(coords) {
     if (!response.ok) throw new Error("Overpass API rate limit or network error.");
 
     const data = await response.json();
-    const cafes = (data.elements || [])
+    allCafes = (data.elements || [])
       .map((el) => {
         const lat = el.lat ?? el.center?.lat;
         const lng = el.lon ?? el.center?.lon;
@@ -185,15 +267,14 @@ async function searchNearbyCafes(coords) {
       .filter(Boolean)
       .sort((a, b) => a.distance - b.distance);
 
-    if (cafes.length === 0) {
+    if (allCafes.length === 0) {
       cafeListEl.innerHTML = "";
       markersLayer.clearLayers();
       statusMsg.textContent = "No cafes found in this radius. Try expanding the distance.";
       return;
     }
 
-    renderCafes(cafes);
-    statusMsg.textContent = `Found ${cafes.length} cafes nearby.`;
+    applyFilters(true);
   } catch (error) {
     console.error(error);
     statusMsg.textContent = "Unable to fetch cafes right now. Try again in a few seconds.";
@@ -227,6 +308,30 @@ function handleFindCafes() {
 }
 
 locateBtn.addEventListener("click", handleFindCafes);
+
 radiusSelect.addEventListener("change", () => {
   if (lastKnownCoords) searchNearbyCafes(lastKnownCoords);
+});
+
+searchInput.addEventListener("input", (e) => {
+  filters.query = e.target.value.trim();
+  applyFilters(false);
+});
+
+filterWifiBtn.addEventListener("click", () => {
+  filters.wifi = !filters.wifi;
+  filterWifiBtn.classList.toggle("active", filters.wifi);
+  applyFilters(false);
+});
+
+filterOutdoorBtn.addEventListener("click", () => {
+  filters.outdoor = !filters.outdoor;
+  filterOutdoorBtn.classList.toggle("active", filters.outdoor);
+  applyFilters(false);
+});
+
+filterSavedBtn.addEventListener("click", () => {
+  filters.saved = !filters.saved;
+  filterSavedBtn.classList.toggle("active", filters.saved);
+  applyFilters(false);
 });
