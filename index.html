@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cafe Finder</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-container">
+    <aside class="sidebar">
+      <header class="sidebar-header">
+        <h1>Cafe Finder</h1>
+        <p>Discover spots near you</p>
+      </header>
+
+      <div class="controls">
+        <button id="locate-btn" class="primary-btn">Find Cafes Near Me</button>
+        <select id="radius-select" aria-label="Search radius">
+          <option value="1000">Within 1 km</option>
+          <option value="2500" selected>Within 2.5 km</option>
+          <option value="5000">Within 5 km</option>
+        </select>
+      </div>
+
+      <div id="status-msg" class="status-msg">Ready to search.</div>
+      <ul id="cafe-list" class="cafe-list"></ul>
+    </aside>
+
+    <main id="map" class="map-view"></main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
